@@ -2,6 +2,13 @@
 
 Alle Antworten verwenden JSON. Request-IDs werden als `x-request-id` gesetzt oder übernommen.
 
+Die öffentliche Anwendung verwendet `/lizens/alfa/server` als Basis-Pfad:
+
+- `https://alfasecuritysoft.de/lizens/alfa/server/admin`
+- `https://alfasecuritysoft.de/lizens/alfa/server/api/v1/...`
+
+Lokal bleiben zusätzlich Port-Root-Routen wie `/admin` und `/api/v1/...` für Tests erreichbar.
+
 ## Betrieb
 
 ### `GET /api/health`
@@ -67,6 +74,9 @@ Die Admin-API verwendet eine HttpOnly-Session und CSRF-Token.
 - `GET /admin/api/me`
 - `GET /admin/api/tenants`
 - `POST /admin/api/tenants`
+- `GET /admin/api/products`
+- `POST /admin/api/products`
+- `PATCH /admin/api/products/:id`
 - `GET /admin/api/licenses`
 - `POST /admin/api/licenses`
 - `GET /admin/api/licenses/:id/artifact`

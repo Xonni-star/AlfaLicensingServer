@@ -26,6 +26,7 @@ function fromBase64Url(value) {
 function createLicenseArtifact({
   licenseId,
   tenantId,
+  productId,
   product,
   edition,
   issuedAt,
@@ -37,13 +38,14 @@ function createLicenseArtifact({
   if (!privateKey || privateKey.asymmetricKeyType !== 'ed25519') {
     throw new Error('Für die Lizenzsignatur wird ein Ed25519-Privatschlüssel benötigt');
   }
-  if (!kid || !licenseId || !tenantId) {
-    throw new Error('Lizenz-ID, Tenant-ID und KID sind Pflichtfelder');
+  if (!kid || !licenseId || !tenantId || !productId || !product) {
+    throw new Error('Lizenz-ID, Tenant-ID, Produkt-ID, Produkt und KID sind Pflichtfelder');
   }
 
   const payload = {
     licenseId: String(licenseId),
     tenantId: String(tenantId),
+    productId: String(productId),
     product: String(product || ''),
     edition: String(edition || ''),
     issuedAt: new Date(issuedAt).toISOString(),

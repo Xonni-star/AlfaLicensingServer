@@ -30,6 +30,36 @@ curl -fsS https://lizenz.example/api/health
 
 Beim Start werden Migrationen angewendet und der öffentliche Signing-Key in der Datenbank aktualisiert. Es werden keine Demo- oder Seed-Daten angelegt.
 
+## Öffentliche URL und Basis-Pfad
+
+Der verbindliche öffentliche Pfad ist:
+
+- `https://alfasecuritysoft.de/lizens/alfa/server/admin`
+- `https://alfasecuritysoft.de/lizens/alfa/server/api/v1/...`
+- `https://alfasecuritysoft.de/lizens/alfa/server/api/health`
+
+Setzen Sie in der Deploy-Umgebung:
+
+```text
+PUBLIC_BASE_PATH=/lizens/alfa/server
+PUBLIC_ORIGIN=https://alfasecuritysoft.de/lizens/alfa/server
+COOKIE_PATH=/lizens/alfa/server
+LICENSE_PUBLIC_DOMAIN=alfasecuritysoft.de
+COOKIE_SECURE=true
+```
+
+Caddy darf keine stillen Aliasse für andere Schreibweisen einrichten. Insbesondere wird kein `license`, `lizenz`, `licenses` oder anderer Weg ergänzt.
+
+DNS/TLS sind externe Änderungen:
+
+1. `alfasecuritysoft.de` auf den Lizenzserver-Host zeigen lassen.
+2. HTTP/80 und HTTPS/443 zum Caddy-Container freigeben.
+3. Das bestehende Reverse-Proxy-Routing außerhalb von Caddy auf `/lizens/alfa/server` weiterleiten.
+4. Caddy auf TLS-Zertifikat-Ausstellung warten lassen.
+5. Danach den öffentlichen Admin- und API-Health-Endpunkt testen.
+
+Der Server prüft nicht, ob DNS oder Zertifikate extern korrekt eingerichtet sind.
+
 ## Logs
 
 Container-Logs dürfen keine Signatursignaturen, privaten Schlüssel, Passwörter oder Aktivierungstokens enthalten. Request-IDs werden vom Server an Responses angehängt und in sicherheitsrelevanten Auditaktionen gespeichert.

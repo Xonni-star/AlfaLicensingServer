@@ -18,7 +18,10 @@ const {
   listLicenses,
   getLicenseArtifact,
   revokeLicense,
-  listAudit
+  listAudit,
+  createProduct,
+  listProducts,
+  updateProduct
 } = require('../licensing/license-service');
 
 function adminRoutes(pool, config) {
@@ -49,7 +52,7 @@ function adminRoutes(pool, config) {
         sameSite: 'strict',
         secure: config.cookieSecure,
         expires: session.expires,
-        path: '/'
+        path: config.cookiePath || '/'
       });
       res.json({ ok: true, csrfToken: session.csrf, email: user.email });
     } catch (error) {
@@ -63,7 +66,7 @@ function adminRoutes(pool, config) {
         'DELETE FROM license_admin_sessions WHERE sid_hash=$1',
         [req.admin.sid_hash]
       );
-      res.clearCookie(COOKIE, { path: '/' });
+      res.clearCookie(COOKIE, { path: config.cookiePath || '/' });
       res.json({ ok: true });
     } catch (error) {
       next(error);
@@ -81,6 +84,47 @@ function adminRoutes(pool, config) {
     try {
       res.json({ tenants: await listTenants(pool) });
     } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/products', requireAdminSession, async (req, res, next) => {
+    try {
+      res.json({ products: await listProducts(pool) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/products', requireAdminSession, requireCsrf, sameOrigin, async (req, res, next) => {
+    try {
+      const product = await createProduct(pool, {
+        slug: req.body?.slug,
+        name: req.body?.name
+      }, {
+        actor: req.admin.email,
+        requestId: req.requestId
+      });
+      res.status(201).json({ product });
+    } catch (error) {
+      if (error.statusCode) return res.status(error.statusCode).json({ error: error.message });
+      next(error);
+    }
+  });
+
+  router.patch('/products/:id', requireAdminSession, requireCsrf, sameOrigin, async (req, res, next) => {
+    try {
+      const product = await updateProduct(pool, req.params.id, {
+        slug: req.body?.slug,
+        name: req.body?.name,
+        status: req.body?.status
+      }, {
+        actor: req.admin.email,
+        requestId: req.requestId
+      });
+      res.json({ product });
+    } catch (error) {
+      if (error.statusCode) return res.status(error.statusCode).json({ error: error.message });
       next(error);
     }
   });
@@ -110,7 +154,7 @@ function adminRoutes(pool, config) {
     try {
       const license = await createLicense(pool, config, {
         tenantId: req.body?.tenantId,
-        product: req.body?.product,
+        productId: req.body?.productId,
         edition: req.body?.edition,
         expiresAt: req.body?.expiresAt,
         entitlements: req.body?.entitlements

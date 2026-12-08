@@ -17,6 +17,7 @@ test('Ed25519 license artifact is valid and contains no private key', () => {
   const artifact = createLicenseArtifact({
     licenseId: 'lic-verified',
     tenantId: 'tenant-verified',
+    productId: 'product-verified',
     product: 'test-product',
     edition: 'pro',
     issuedAt: '2026-01-01T00:00:00.000Z',
@@ -38,6 +39,7 @@ test('Tampered payload and wrong public key are rejected', () => {
   const artifact = createLicenseArtifact({
     licenseId: 'lic-tamper',
     tenantId: 'tenant-tamper',
+    productId: 'product-tamper',
     product: 'test-product',
     edition: 'pro',
     issuedAt: '2026-01-01T00:00:00.000Z',

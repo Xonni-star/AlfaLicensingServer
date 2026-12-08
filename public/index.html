@@ -3,8 +3,9 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="license-base-path" content="__ALFA_BASE_PATH__">
     <title>Alfa Lizenzverwaltung</title>
-    <link rel="stylesheet" href="/app.css">
+    <link rel="stylesheet" href="__ALFA_BASE_PATH__/app.css">
   </head>
   <body>
     <main class="app-shell">
@@ -35,6 +36,7 @@
       <section id="admin-view" hidden>
         <nav class="tabs" aria-label="Lizenzverwaltung">
           <button class="tab active" type="button" data-tab="tenants">Tenants</button>
+          <button class="tab" type="button" data-tab="products">Produkte</button>
           <button class="tab" type="button" data-tab="licenses">Lizenzen</button>
           <button class="tab" type="button" data-tab="audit">Audit</button>
         </nav>
@@ -65,6 +67,36 @@
           </div>
         </section>
 
+        <section class="tab-panel" id="products-panel">
+          <div class="panel-grid">
+            <article class="panel">
+              <h2>Produkt anlegen</h2>
+              <form id="product-form" class="form-grid">
+                <label>
+                  Schluessel
+                  <input name="slug" type="text" minlength="2" maxlength="100" pattern="[a-z0-9][a-z0-9_-]*" required>
+                </label>
+                <label>
+                  Name
+                  <input name="name" type="text" minlength="2" maxlength="200" required>
+                </label>
+                <button class="button button-primary" type="submit">Produkt speichern</button>
+              </form>
+            </article>
+            <article class="panel wide">
+              <h2>ALFA-Produkte</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Name</th><th>Schluessel</th><th>Status</th><th>ID</th><th>Aktionen</th></tr>
+                  </thead>
+                  <tbody id="product-table"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
         <section class="tab-panel" id="licenses-panel">
           <div class="panel-grid">
             <article class="panel">
@@ -76,7 +108,7 @@
                 </label>
                 <label>
                   Produkt
-                  <input name="product" type="text" maxlength="200" required>
+                  <select name="productId" id="product-select" required></select>
                 </label>
                 <label>
                   Edition
@@ -104,7 +136,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th>Tenant</th><th>Edition</th><th>Status</th><th>Ablauf</th><th>Entitlements</th><th>Aktionen</th>
+                      <th>Tenant</th><th>Produkt</th><th>Edition</th><th>Status</th><th>Ablauf</th><th>Entitlements</th><th>Aktionen</th>
                     </tr>
                   </thead>
                   <tbody id="license-table"></tbody>
@@ -131,6 +163,6 @@
 
       <div id="notice" class="notice" role="status" hidden></div>
     </main>
-    <script src="/app.js"></script>
+    <script src="__ALFA_BASE_PATH__/app.js"></script>
   </body>
 </html>

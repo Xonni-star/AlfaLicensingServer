@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { createApp } = require('../src/app');
+const { requireCsrf, requireSameOrigin } = require('../src/middleware/csrf');
 
 function createServer(pool, overrides = {}) {
   const privateKey = crypto.generateKeyPairSync('ed25519').privateKey;
@@ -14,6 +15,8 @@ function createServer(pool, overrides = {}) {
     signingKeyId: 'test-key',
     activationApiToken: 'test-activation-token-at-least-32-characters',
     publicOrigin: '',
+    publicBasePath: '/lizens/alfa/server',
+    cookiePath: '/',
     cookieSecure: false,
     sessionHours: 8,
     ...overrides
@@ -87,4 +90,137 @@ test('Activation endpoint rejects missing bearer token', async () => {
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('Exact public base path serves health, admin and assets', async () => {
+  const pool = {
+    async query(sql) {
+      if (sql.includes('SELECT 1')) return { rows: [{ '?column?': 1 }] };
+      throw new Error(`Unerwartete Abfrage: ${sql}`);
+    }
+  };
+  const { server, url } = await createServer(pool);
+  try {
+    const health = await fetch(`${url}/lizens/alfa/server/api/health`);
+    assert.equal(health.status, 200);
+
+    const admin = await fetch(`${url}/lizens/alfa/server/admin`);
+    assert.equal(admin.status, 200);
+    const html = await admin.text();
+    assert.match(html, /\/lizens\/alfa\/server\/app\.css/);
+    assert.doesNotMatch(html, /__ALFA_BASE_PATH__/);
+
+    const asset = await fetch(`${url}/lizens/alfa/server/app.css`);
+    assert.equal(asset.status, 200);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Local root remains available for listen-port testing', async () => {
+  const pool = {
+    async query(sql) {
+      if (sql.includes('SELECT 1')) return { rows: [{ '?column?': 1 }] };
+      throw new Error(`Unerwartete Abfrage: ${sql}`);
+    }
+  };
+  const { server, url } = await createServer(pool);
+  try {
+    const health = await fetch(`${url}/api/health`);
+    assert.equal(health.status, 200);
+    const admin = await fetch(`${url}/admin`);
+    assert.equal(admin.status, 200);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Admin login sets an exact base-path cookie', async () => {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync('validation-admin-password', salt, 64, {
+    N: 2 ** 15,
+    r: 8,
+    p: 1,
+    maxmem: 96 * 1024 * 1024
+  }).toString('hex');
+  const passwordHash = `scrypt$32768$8$1$${salt}$${hash}`;
+  const pool = {
+    async query(sql) {
+      if (sql.includes('FROM license_admin_users')) {
+        return {
+          rows: [{
+            id: 'admin-primary',
+            email: 'admin@example.invalid',
+            password_hash: passwordHash,
+            status: 'aktiv'
+          }]
+        };
+      }
+      if (sql.includes('INSERT INTO license_admin_sessions')) return { rows: [] };
+      throw new Error(`Unerwartete Abfrage: ${sql}`);
+    }
+  };
+  const { server, url } = await createServer(pool, {
+    publicOrigin: 'https://alfasecuritysoft.de/lizens/alfa/server',
+    cookiePath: '/lizens/alfa/server',
+    cookieSecure: true
+  });
+  try {
+    const response = await fetch(`${url}/lizens/alfa/server/admin/api/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://alfasecuritysoft.de/lizens/alfa/server'
+      },
+      body: JSON.stringify({
+        email: 'admin@example.invalid',
+        password: 'validation-admin-password'
+      })
+    });
+    assert.equal(response.status, 200);
+    const setCookie = response.headers.get('set-cookie') || '';
+    assert.match(setCookie, /Path=\/lizens\/alfa\/server/);
+    assert.match(setCookie, /HttpOnly/i);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('CSRF rejects a missing or mismatched token', () => {
+  const responseState = {};
+  const response = {
+    status(code) {
+      responseState.status = code;
+      return this;
+    },
+    json(body) {
+      responseState.body = body;
+      return this;
+    }
+  };
+  let nextCalled = false;
+  requireCsrf({
+    admin: { csrf_token: 'expected-token' },
+    get() { return ''; }
+  }, response, () => { nextCalled = true; });
+  assert.equal(responseState.status, 403);
+  assert.equal(nextCalled, false);
+});
+
+test('Same-origin check accepts the configured public origin', () => {
+  const middleware = requireSameOrigin({
+    publicOrigin: 'https://alfasecuritysoft.de/lizens/alfa/server'
+  });
+  let nextCalled = false;
+  middleware({
+    get(header) {
+      if (header === 'origin') return 'https://alfasecuritysoft.de/lizens/alfa/server';
+      if (header === 'host') return '127.0.0.1:8096';
+      return '';
+    }
+  }, {
+    status() { return this; },
+    json() { return this; }
+  }, () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
 });

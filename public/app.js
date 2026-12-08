@@ -1,6 +1,12 @@
 'use strict';
 
 let csrfToken = '';
+const basePathMeta = document.querySelector('meta[name="license-base-path"]');
+const basePath = (basePathMeta?.content || '').replace(/\/$/, '');
+
+function withBasePath(path) {
+  return `${basePath}${path}`;
+}
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -34,7 +40,7 @@ async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   if (options.body) headers['Content-Type'] = 'application/json';
   if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-  const response = await fetch(path, {
+  const response = await fetch(withBasePath(path), {
     credentials: 'same-origin',
     ...options,
     headers
@@ -54,6 +60,7 @@ async function loadMe() {
     document.querySelector('#admin-view').hidden = false;
     document.querySelector('#logout-button').hidden = false;
     await loadTenants();
+    await loadProducts();
     await loadLicenses();
     await loadAudit();
   } catch (_) {
@@ -85,6 +92,37 @@ async function loadTenants() {
     : '<tr><td colspan="4">Noch keine Tenants angelegt.</td></tr>';
 }
 
+async function loadProducts() {
+  const data = await api('/admin/api/products');
+  const select = document.querySelector('#product-select');
+  select.innerHTML = '<option value="">Produkt waehlen</option>';
+  for (const product of data.products) {
+    if (product.status !== 'aktiv') continue;
+    const option = document.createElement('option');
+    option.value = product.id;
+    option.textContent = `${product.name} (${product.slug})`;
+    select.appendChild(option);
+  }
+  document.querySelector('#product-table').innerHTML = data.products.length
+    ? data.products.map((product) => `
+        <tr>
+          <td>${escapeHtml(product.name)}</td>
+          <td><code>${escapeHtml(product.slug)}</code></td>
+          <td><span class="status">${escapeHtml(product.status)}</span></td>
+          <td><code>${escapeHtml(product.id)}</code></td>
+          <td>
+            <div class="actions">
+              <button class="button button-secondary" type="button" data-edit-product="${escapeHtml(product.id)}">Bearbeiten</button>
+              ${product.status === 'aktiv'
+                ? `<button class="button button-danger" type="button" data-deactivate-product="${escapeHtml(product.id)}">Deaktivieren</button>`
+                : ''}
+            </div>
+          </td>
+        </tr>
+      `).join('')
+    : '<tr><td colspan="5">Noch keine ALFA-Produkte angelegt.</td></tr>';
+}
+
 function entitlementText(entitlements) {
   if (!entitlements || typeof entitlements !== 'object') return '-';
   const names = {
@@ -112,20 +150,21 @@ async function loadLicenses() {
         return `
           <tr>
             <td>${escapeHtml(license.tenant_name)}</td>
+            <td>${escapeHtml(license.product_name || license.product || '-')}</td>
             <td>${escapeHtml(license.edition)}</td>
             <td><span class="status ${statusClass}">${escapeHtml(license.status)}</span></td>
             <td>${formatDate(license.expires_at)}</td>
             <td>${escapeHtml(entitlementText(license.entitlements))}</td>
             <td>
               <div class="actions">
-                <a class="button button-secondary" href="/admin/api/licenses/${encodeURIComponent(license.id)}/artifact">Artefakt laden</a>
+                <a class="button button-secondary" href="${withBasePath(`/admin/api/licenses/${encodeURIComponent(license.id)}/artifact`)}">Artefakt laden</a>
                 ${revokeButton}
               </div>
             </td>
           </tr>
         `;
       }).join('')
-    : '<tr><td colspan="6">Noch keine Lizenzen ausgestellt.</td></tr>';
+    : '<tr><td colspan="7">Noch keine Lizenzen ausgestellt.</td></tr>';
 }
 
 async function loadAudit() {
@@ -196,6 +235,62 @@ document.querySelector('#tenant-form').addEventListener('submit', async (event) 
   }
 });
 
+document.querySelector('#product-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  try {
+    await api('/admin/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        slug: form.elements.slug.value,
+        name: form.elements.name.value
+      })
+    });
+    form.reset();
+    showNotice('Produkt angelegt.');
+    await loadProducts();
+  } catch (error) {
+    showNotice(error.message, true);
+  }
+});
+
+document.querySelector('#product-table').addEventListener('click', async (event) => {
+  const editButton = event.target.closest('[data-edit-product]');
+  if (editButton) {
+    const row = editButton.closest('tr');
+    const name = window.prompt('Neuer Produktname', row.children[0].textContent);
+    if (name === null) return;
+    const slug = window.prompt('Neuer Produktschluessel', row.children[1].textContent);
+    if (slug === null) return;
+    try {
+      await api(`/admin/api/products/${encodeURIComponent(editButton.dataset.editProduct)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name, slug })
+      });
+      showNotice('Produkt aktualisiert.');
+      await loadProducts();
+      await loadLicenses();
+    } catch (error) {
+      showNotice(error.message, true);
+    }
+  }
+  const deactivateButton = event.target.closest('[data-deactivate-product]');
+  if (deactivateButton) {
+    if (!window.confirm('Produkt wirklich deaktivieren?')) return;
+    try {
+      await api(`/admin/api/products/${encodeURIComponent(deactivateButton.dataset.deactivateProduct)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'deaktiviert' })
+      });
+      showNotice('Produkt deaktiviert.');
+      await loadProducts();
+      await loadLicenses();
+    } catch (error) {
+      showNotice(error.message, true);
+    }
+  }
+});
+
 document.querySelector('#license-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -214,7 +309,7 @@ document.querySelector('#license-form').addEventListener('submit', async (event)
       method: 'POST',
       body: JSON.stringify({
         tenantId: form.elements.tenantId.value,
-        product: form.elements.product.value,
+        productId: form.elements.productId.value,
         edition: form.elements.edition.value,
         expiresAt: new Date(`${date}T23:59:59.000Z`).toISOString(),
         entitlements
