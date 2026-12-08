@@ -3,6 +3,7 @@
 const express = require('express');
 const helmet = require('helmet');
 const path = require('path');
+const fs = require('fs');
 const { loadConfig } = require('./config');
 const { createPool } = require('./db/pool');
 const { migrate } = require('./db/migrate');
@@ -38,18 +39,34 @@ function createApp({ pool, config }) {
 
   app.use(requestId());
 
-  app.get('/api/health', healthRoute(pool));
-  app.use('/api/v1', publicRoutes(pool, config));
-  app.use('/admin/api', adminRoutes(pool, config));
-  app.get('/admin', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
-  app.use(express.static(PUBLIC_DIR, {
-    dotfiles: 'deny',
-    index: 'index.html',
-    maxAge: 0,
-    setHeaders: (res, filePath) => {
-      if (/\.(html|js|css)$/.test(filePath)) res.setHeader('Cache-Control', 'no-store');
-    }
-  }));
+  const publicBasePath = config.publicBasePath || '/lizens/alfa/server';
+  const mountRoutes = (basePath) => {
+    const router = express.Router();
+    router.get('/', (_req, res) => {
+      const adminPath = basePath === '/' ? '/admin' : `${basePath}/admin`;
+      res.redirect(302, adminPath);
+    });
+    router.get('/api/health', healthRoute(pool));
+    router.use('/api/v1', publicRoutes(pool, config));
+    router.use('/admin/api', adminRoutes(pool, config));
+    router.get('/admin', (_req, res) => {
+      const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
+        .replaceAll('__ALFA_BASE_PATH__', basePath === '/' ? '' : basePath);
+      res.type('html').send(html);
+    });
+    router.use(express.static(PUBLIC_DIR, {
+      dotfiles: 'deny',
+      index: 'index.html',
+      maxAge: 0,
+      setHeaders: (res, filePath) => {
+        if (/\.(html|js|css)$/.test(filePath)) res.setHeader('Cache-Control', 'no-store');
+      }
+    }));
+    app.use(basePath, router);
+  };
+
+  mountRoutes(publicBasePath);
+  if (publicBasePath !== '/') mountRoutes('/');
   app.use((err, _req, res, _next) => {
     console.error(err);
     res.status(500).json({ error: 'Interner Fehler' });

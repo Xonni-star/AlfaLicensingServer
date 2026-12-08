@@ -10,6 +10,23 @@ function normalizePem(value) {
   return String(value || '').replace(/\\n/g, '\n').trim();
 }
 
+function normalizeBasePath(value) {
+  const raw = String(value || '/').trim();
+  if (raw === '' || raw === '/') return '/';
+  return `/${raw.replace(/^\/+|\/+$/g, '')}`;
+}
+
+function normalizePublicOrigin(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    return url.origin + (normalizeBasePath(url.pathname) === '/' ? '' : normalizeBasePath(url.pathname));
+  } catch (_) {
+    throw new Error('PUBLIC_ORIGIN muss eine gültige absolute URL sein');
+  }
+}
+
 function loadConfig(env = process.env) {
   const required = {
     DATABASE_URL: env.DATABASE_URL,
@@ -45,6 +62,10 @@ function loadConfig(env = process.env) {
     throw new Error('SESSION_HOURS muss eine ganze Zahl zwischen 1 und 24 sein');
   }
 
+  const publicBasePath = normalizeBasePath(env.PUBLIC_BASE_PATH || '/lizens/alfa/server');
+  const publicOrigin = normalizePublicOrigin(env.PUBLIC_ORIGIN);
+  const cookiePath = normalizeBasePath(env.COOKIE_PATH || (publicOrigin ? publicBasePath : '/'));
+
   return {
     port: Number(env.PORT || 8096),
     host: env.HOST || '0.0.0.0',
@@ -56,7 +77,9 @@ function loadConfig(env = process.env) {
     adminEmail: String(required.LICENSE_ADMIN_EMAIL).trim().toLowerCase(),
     adminPasswordHash: required.LICENSE_ADMIN_PASSWORD_HASH,
     activationApiToken: required.LICENSE_ACTIVATION_API_TOKEN,
-    publicOrigin: env.PUBLIC_ORIGIN ? String(env.PUBLIC_ORIGIN).replace(/\/$/, '') : '',
+    publicOrigin,
+    publicBasePath,
+    cookiePath,
     cookieSecure: env.COOKIE_SECURE === 'true',
     sessionHours,
     offlineGraceDays: 7

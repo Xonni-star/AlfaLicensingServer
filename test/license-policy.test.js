@@ -10,6 +10,7 @@ function activeArtifact(privateKey) {
   return createLicenseArtifact({
     licenseId: 'lic-policy',
     tenantId: 'tenant-policy',
+    productId: 'product-policy',
     product: 'test-product',
     edition: 'pro',
     issuedAt: '2026-01-01T00:00:00.000Z',
@@ -61,6 +62,7 @@ test('Revoked and expired licenses are not entitled', () => {
   const expired = createLicenseArtifact({
     licenseId: 'lic-expired',
     tenantId: 'tenant-expired',
+    productId: 'product-expired',
     product: 'test-product',
     edition: 'pro',
     issuedAt: '2025-01-01T00:00:00.000Z',

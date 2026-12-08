@@ -18,7 +18,14 @@ function requireSameOrigin(config) {
     } catch (_) {
       return res.status(403).json({ error: 'Origin ungueltig' });
     }
-    if (config.publicOrigin && origin.replace(/\/$/, '') === config.publicOrigin) return next();
+    if (config.publicOrigin) {
+      try {
+        const publicUrl = new URL(config.publicOrigin);
+        if (new URL(origin).origin === publicUrl.origin) return next();
+      } catch (_) {
+        return res.status(403).json({ error: 'Origin ungueltig' });
+      }
+    }
     return res.status(403).json({ error: 'Origin nicht erlaubt' });
   };
 }

@@ -23,8 +23,12 @@ Die folgenden Werte sind erforderlich:
 - `LICENSE_SIGNING_PRIVATE_KEY_PEM`: Ed25519-Privatschlüssel im PEM-Format
 - `LICENSE_SIGNING_KEY_ID`: eindeutige Kennung des Signaturschlüssels
 - `LICENSE_ADMIN_EMAIL`: Administrator-E-Mail
-- `LICENSE_ADMIN_PASSWORD_HASH`: geprüfter bcrypt-/Passworthash
+- `LICENSE_ADMIN_PASSWORD_HASH`: erzeugter scrypt-Passworthash
 - `LICENSE_ACTIVATION_API_TOKEN`: separates Aktivierungs-API-Token
+- `PUBLIC_BASE_PATH`: Basis-Pfad der Anwendung, Standard `/lizens/alfa/server`
+- `PUBLIC_ORIGIN`: externe vollständige Public-URL, standardmäßig `https://alfasecuritysoft.de/lizens/alfa/server`
+- `COOKIE_PATH`: Cookie-Pfad, für den Public-Betrieb `/lizens/alfa/server`
+- `LICENSE_PUBLIC_DOMAIN`: externes Caddy-Domain-Schema, standardmäßig `alfasecuritysoft.de`
 
 Echte Secrets dürfen nicht in Git, Images, Docker-Build-Kontexten, Compose-Dateien oder Logs gelangen. Verwenden Sie für den Betrieb einen Secret-Manager oder geschützte Environment-/Dateiablage. Der Signaturschlüssel kann als `LICENSE_SIGNING_PRIVATE_KEY_PEM` aus einer geschützten Environment-Datei oder einem gemounteten Secret bereitgestellt werden.
 
@@ -45,9 +49,10 @@ npm test
 npm audit
 docker compose up -d --build
 curl -fsS http://127.0.0.1:8096/api/health
+curl -fsS http://127.0.0.1:8096/lizens/alfa/server/api/health
 ```
 
-Die Adminoberfläche wird standardmäßig unter `http://127.0.0.1:8096/admin` bereitgestellt.
+Die Adminoberfläche bleibt lokal sowohl unter `http://127.0.0.1:8096/admin` als auch unter `http://127.0.0.1:8096/lizens/alfa/server/admin` verfügbar. Die öffentlich konfigurierte Caddy-Route verwendet ausschließlich `/lizens/alfa/server` und Unterpfade; es wird kein stiller Alias eingerichtet.
 
 Für den Produktiv-Compose-Overlay:
 
@@ -56,6 +61,27 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile public
 ```
 
 Der öffentliche Caddy-Endpunkt verwendet `LICENSE_PUBLIC_DOMAIN`. Er dient nicht als Ersatz für echte TLS-Zertifikate, Secret-Verwaltung oder Datenbankzugriffskontrollen.
+
+Die verbindliche öffentliche URL ist:
+
+- Basis: `https://alfasecuritysoft.de/lizens/alfa/server`
+- Admin: `https://alfasecuritysoft.de/lizens/alfa/server/admin`
+- API: `https://alfasecuritysoft.de/lizens/alfa/server/api/v1/...`
+
+Caddy leitet auf diesem Pfad zum App-Container weiter, ohne ihn vor dem Weiterreichen zu entfernen. Express mountet deshalb denselben Pfad intern.
+
+DNS, Reverse-Proxy außerhalb von Caddy und TLS-Zertifikate werden nicht angenommen. Für den Produktivbetrieb müssen `alfasecuritysoft.de` auf den Host zeigen, Port 80/443 erreichbar sein und Caddy das Zertifikat ausstellen können.
+
+## ALFA-Produkte
+
+Der Lizenzserver verwaltet ausschließlich Produkte von ALFA Security Soft. Die Produktverwaltung legt echte Produkte mit eindeutigem Schlüssel, Namen und Status an:
+
+- Produkt erstellen;
+- Produktname und Schlüssel bearbeiten;
+- Produkt deaktivieren;
+- Lizenz nur für ein aktives verwaltetes Produkt ausstellen.
+
+Beim ersten Start werden keine Produkte angelegt. Wachtwerk-Pro kann als reales erstes Produkt über die Adminoberfläche angelegt werden.
 
 ## Datenbank und Migrationen
 

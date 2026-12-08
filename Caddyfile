@@ -1,6 +1,11 @@
-{$LICENSE_PUBLIC_DOMAIN:localhost} {
+{$LICENSE_PUBLIC_DOMAIN:alfasecuritysoft.de} {
   encode zstd gzip
-  reverse_proxy app:8096
+  handle /lizens/alfa/server {
+    reverse_proxy app:8096
+  }
+  handle /lizens/alfa/server/* {
+    reverse_proxy app:8096
+  }
   header {
     Strict-Transport-Security "max-age=31536000; includeSubDomains"
     X-Content-Type-Options "nosniff"
