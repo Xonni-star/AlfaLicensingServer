@@ -1,28 +1,10 @@
 'use strict';
 
 const express = require('express');
-const crypto = require('crypto');
 const {
   activateLicense,
   statusLicense
 } = require('../licensing/license-service');
-
-function safeTokenMatch(actual, expected) {
-  const a = Buffer.from(String(actual || ''));
-  const b = Buffer.from(String(expected || ''));
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-function activationAuth(config) {
-  return (req, res, next) => {
-    const header = String(req.get('authorization') || '');
-    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-    if (!safeTokenMatch(token, config.activationApiToken)) {
-      return res.status(401).json({ error: 'Nicht autorisiert' });
-    }
-    next();
-  };
-}
 
 function publicRoutes(pool, config) {
   const router = express.Router();
@@ -49,7 +31,7 @@ function publicRoutes(pool, config) {
     }
   });
 
-  router.post('/activate', activationAuth(config), async (req, res, next) => {
+  router.post('/activate', async (req, res, next) => {
     try {
       const result = await activateLicense(
         pool,
@@ -67,12 +49,13 @@ function publicRoutes(pool, config) {
     }
   });
 
-  router.post('/status', activationAuth(config), async (req, res, next) => {
+  router.post('/status', async (req, res, next) => {
     try {
       const result = await statusLicense(
         pool,
         config,
         {
+          artifact: req.body?.artifact,
           licenseId: req.body?.licenseId,
           installationId: req.body?.installationId
         },
@@ -88,4 +71,4 @@ function publicRoutes(pool, config) {
   return router;
 }
 
-module.exports = { publicRoutes, safeTokenMatch };
+module.exports = { publicRoutes };

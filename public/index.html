@@ -115,6 +115,11 @@
                   Ablaufdatum
                   <input name="expiresAt" type="date" required>
                 </label>
+                <label>
+                  Aktivierungslimit
+                  <input name="activationLimit" type="number" min="1" max="1000000" step="1">
+                  <small>Leer lassen fuer unbegrenzte Installationen.</small>
+                </label>
                 <fieldset>
                   <legend>Entitlements</legend>
                   <label class="check-row"><input type="checkbox" name="entitlement" value="scheduling" checked> Dienstplanung</label>

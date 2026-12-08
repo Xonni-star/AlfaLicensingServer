@@ -6,7 +6,6 @@
 - PostgreSQL-Datenbank im separaten Compose-Stack;
 - Ed25519-Privatschlüssel als Secret;
 - starker Administratorpassworthash;
-- separates Activation-API-Token;
 - öffentlich erreichbarer HTTPS-Endpunkt.
 
 ## Geheimnisse
@@ -15,7 +14,6 @@ Die folgenden Werte dürfen nicht in Git, Images oder Datenbank-Logs liegen:
 
 - `LICENSE_SIGNING_PRIVATE_KEY_PEM`
 - `LICENSE_ADMIN_PASSWORD_HASH`
-- `LICENSE_ACTIVATION_API_TOKEN`
 - `LICENSE_DB_PASSWORD`
 
 Die privaten Schlüssel werden beim Deploy über Secret-/Environment-Mechanismus bereitgestellt. Der Public-Key-Endpunkt liefert nur den öffentlichen Schlüssel.
@@ -29,6 +27,8 @@ curl -fsS https://lizenz.example/api/health
 ```
 
 Beim Start werden Migrationen angewendet und der öffentliche Signing-Key in der Datenbank aktualisiert. Es werden keine Demo- oder Seed-Daten angelegt.
+
+`POST /api/v1/activate` und `POST /api/v1/status` benötigen kein Bearer-Token. Beide Requests müssen ein Ed25519-signiertes Lizenzartefakt enthalten. Die serverseitige Prüfung bindet Lizenz-ID, KID, Signatur, Produkt, Tenant, Ablaufdatum, Widerrufstatus und Aktivierungslimit.
 
 ## Öffentliche URL und Basis-Pfad
 

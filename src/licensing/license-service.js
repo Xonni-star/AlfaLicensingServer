@@ -1,7 +1,11 @@
 'use strict';
 
 const crypto = require('crypto');
-const { createLicenseArtifact } = require('../crypto/license-signing');
+const {
+  createLicenseArtifact,
+  canonicalStringify,
+  verifyLicenseArtifact
+} = require('../crypto/license-signing');
 const { normalizeEntitlements, evaluateLicenseArtifact } = require('./license-policy');
 const { writeAudit } = require('../db/audit');
 const {
@@ -148,11 +152,17 @@ async function createLicense(pool, config, input, audit) {
   const productId = String(input.productId || '').trim();
   const edition = String(input.edition || '').trim();
   const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
+  const activationLimit = input.activationLimit === null || input.activationLimit === undefined || input.activationLimit === ''
+    ? null
+    : Number(input.activationLimit);
   if (!tenantId || !productId || !edition) {
     throw Object.assign(new Error('Tenant, Produkt und Edition sind Pflichtfelder'), { statusCode: 400 });
   }
   if (expiresAt && (!Number.isFinite(expiresAt.getTime()) || expiresAt <= new Date())) {
     throw Object.assign(new Error('Ablaufdatum ist ungueltig'), { statusCode: 400 });
+  }
+  if (activationLimit !== null && (!Number.isInteger(activationLimit) || activationLimit < 1 || activationLimit > 1000000)) {
+    throw Object.assign(new Error('Aktivierungslimit ist ungueltig'), { statusCode: 400 });
   }
 
   let entitlements;
@@ -197,9 +207,9 @@ async function createLicense(pool, config, input, audit) {
     await client.query('BEGIN');
     await client.query(
       `INSERT INTO licenses
-         (id,tenant_id,product_id,product,edition,status,issued_at,expires_at,issued_by,artifact)
-       VALUES ($1,$2,$3,$4,$5,'aktiv',$6,$7,$8,$9)`,
-      [id, tenantId, productId, product.rows[0].slug, edition, issuedAt, expiresAt, audit.actor, artifact]
+         (id,tenant_id,product_id,product,edition,activation_limit,status,issued_at,expires_at,issued_by,artifact)
+       VALUES ($1,$2,$3,$4,$5,$6,'aktiv',$7,$8,$9,$10)`,
+      [id, tenantId, productId, product.rows[0].slug, edition, activationLimit, issuedAt, expiresAt, audit.actor, artifact]
     );
     for (const [feature, value] of Object.entries(entitlements)) {
       await client.query(
@@ -221,6 +231,7 @@ async function createLicense(pool, config, input, audit) {
           product: product.rows[0].slug,
           edition,
           expiresAt: expiresAt ? expiresAt.toISOString() : null,
+          activationLimit,
           entitlements
         },
         audit.requestId
@@ -243,6 +254,7 @@ async function createLicense(pool, config, input, audit) {
     status: 'aktiv',
     issuedAt,
     expiresAt,
+    activationLimit,
     entitlements,
     artifact
   };
@@ -251,7 +263,7 @@ async function createLicense(pool, config, input, audit) {
 async function listLicenses(pool) {
   const { rows } = await pool.query(
     `SELECT l.id,l.tenant_id,t.name AS tenant_name,l.product_id,p.name AS product_name,p.slug AS product_slug,
-            l.product,l.edition,l.status,
+            l.product,l.edition,l.activation_limit,l.status,
             l.issued_at,l.expires_at,l.revoked_at,l.revoke_reason,l.created_at,
             COALESCE(
               jsonb_object_agg(le.feature,
@@ -345,7 +357,7 @@ async function activateLicense(pool, config, input, audit) {
   }
   const publicKey = cryptoPublicKey(config.signingPublicKeyPem);
   const expected = await pool.query(
-    `SELECT l.id,l.status,l.expires_at,l.revoked_at,l.artifact,l.product_id,l.product,
+    `SELECT l.id,l.status,l.expires_at,l.revoked_at,l.artifact,l.activation_limit,l.product_id,l.product,
             t.status AS tenant_status,p.slug AS product_slug,p.status AS product_status
        FROM licenses l
        JOIN tenants t ON t.id=l.tenant_id
@@ -357,6 +369,13 @@ async function activateLicense(pool, config, input, audit) {
     throw Object.assign(new Error('Lizenz nicht gefunden'), { statusCode: 404 });
   }
   const row = expected.rows[0];
+  const verification = verifyLicenseArtifact(artifact, publicKey, { expectedKid: config.signingKeyId });
+  if (!verification.valid) {
+    throw Object.assign(new Error('Lizenzartefakt ist nicht gueltig'), { statusCode: 409 });
+  }
+  if (!row.artifact || canonicalStringify(row.artifact) !== canonicalStringify(artifact)) {
+    throw Object.assign(new Error('Lizenzartefakt stimmt nicht mit der gespeicherten Lizenz ueberein'), { statusCode: 409 });
+  }
   if (row.product_status === 'deaktiviert') {
     throw Object.assign(new Error('Produkt ist deaktiviert'), { statusCode: 409 });
   }
@@ -380,25 +399,6 @@ async function activateLicense(pool, config, input, audit) {
     throw Object.assign(new Error('Lizenz ist abgelaufen'), { statusCode: 409 });
   }
 
-  const activationId = crypto.randomUUID();
-  await pool.query(
-    `INSERT INTO license_activations
-       (id,license_id,installation_id,status,activated_at,last_checked_at)
-     VALUES ($1,$2,$3,'aktiv',now(),now())
-     ON CONFLICT (license_id,installation_id) DO UPDATE
-       SET status=CASE WHEN license_activations.revoked_at IS NULL THEN 'aktiv' ELSE 'widerrufen' END,
-           last_checked_at=now()`,
-    [activationId, licenseId, installationId]
-  );
-  const activation = await pool.query(
-    `SELECT id,status,revoked_at FROM license_activations
-      WHERE license_id=$1 AND installation_id=$2`,
-    [licenseId, installationId]
-  );
-  if (activation.rows[0]?.status !== 'aktiv') {
-    throw Object.assign(new Error('Aktivierung ist widerrufen'), { statusCode: 409 });
-  }
-
   const evaluation = evaluateLicenseArtifact({
     artifact,
     publicKey,
@@ -407,24 +407,74 @@ async function activateLicense(pool, config, input, audit) {
     revoked: false,
     expectedKid: config.signingKeyId
   });
+  if (!evaluation.entitled) {
+    throw Object.assign(new Error('Lizenz ist nicht nutzbar'), { statusCode: 409 });
+  }
+
+  const client = await pool.connect();
+  let activationId;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT id FROM licenses WHERE id=$1 FOR UPDATE', [licenseId]);
+    const activation = await client.query(
+      `SELECT id,status,revoked_at FROM license_activations
+       WHERE license_id=$1 AND installation_id=$2`,
+      [licenseId, installationId]
+    );
+    if (activation.rows.length) {
+      if (activation.rows[0].status !== 'aktiv' || activation.rows[0].revoked_at) {
+        await client.query('ROLLBACK');
+        throw Object.assign(new Error('Aktivierung ist widerrufen'), { statusCode: 409 });
+      }
+      activationId = activation.rows[0].id;
+      await client.query(
+        'UPDATE license_activations SET last_checked_at=now() WHERE id=$1',
+        [activationId]
+      );
+    } else {
+      if (row.activation_limit !== null) {
+        const count = await client.query(
+          `SELECT COUNT(*)::int AS count
+             FROM license_activations
+            WHERE license_id=$1 AND status='aktiv' AND revoked_at IS NULL`,
+          [licenseId]
+        );
+        if (count.rows[0].count >= row.activation_limit) {
+          await client.query('ROLLBACK');
+          throw Object.assign(new Error('Aktivierungslimit erreicht'), { statusCode: 409 });
+        }
+      }
+      activationId = crypto.randomUUID();
+      await client.query(
+        `INSERT INTO license_activations
+           (id,license_id,installation_id,status,activated_at,last_checked_at)
+         VALUES ($1,$2,$3,'aktiv',now(),now())`,
+        [activationId, licenseId, installationId]
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+
   await writeAudit(pool, {
     actor: 'activation-api',
     action: 'license_activated',
     subjectType: 'license',
     subjectId: licenseId,
     detail: {
-      activationId: activation.rows[0].id,
+      activationId,
       installationId,
       result: evaluation.status
     },
     requestId: audit.requestId
   });
-  if (!evaluation.entitled) {
-    throw Object.assign(new Error('Lizenz ist nicht nutzbar'), { statusCode: 409 });
-  }
   return {
     licenseId,
-    activationId: activation.rows[0].id,
+    activationId,
     status: evaluation.status,
     entitlements: evaluation.entitlements,
     expiresAt: evaluation.expiresAt,
@@ -433,10 +483,21 @@ async function activateLicense(pool, config, input, audit) {
 }
 
 async function statusLicense(pool, config, input, audit) {
-  const licenseId = String(input.licenseId || '');
+  const artifact = input.artifact;
+  const artifactLicenseId = String(artifact?.payload?.licenseId || '');
+  const licenseId = String(input.licenseId || artifactLicenseId);
   const installationId = String(input.installationId || '');
-  if (!licenseId || !installationId) {
-    throw Object.assign(new Error('Lizenz- und Installations-ID sind Pflichtfelder'), { statusCode: 400 });
+  if (!artifact || typeof artifact !== 'object') {
+    throw Object.assign(new Error('Lizenzartefakt fehlt'), { statusCode: 400 });
+  }
+  if (!artifactLicenseId) {
+    throw Object.assign(new Error('Lizenz-ID fehlt im Artefakt'), { statusCode: 400 });
+  }
+  if (licenseId !== artifactLicenseId) {
+    throw Object.assign(new Error('Lizenz-ID stimmt nicht mit dem Artefakt ueberein'), { statusCode: 409 });
+  }
+  if (!installationId) {
+    throw Object.assign(new Error('Installations-ID ist Pflichtfeld'), { statusCode: 400 });
   }
   const result = await pool.query(
     `SELECT l.id,l.status,l.expires_at,l.revoked_at,l.artifact,l.product_id,l.product,
@@ -452,6 +513,17 @@ async function statusLicense(pool, config, input, audit) {
     throw Object.assign(new Error('Lizenz nicht gefunden'), { statusCode: 404 });
   }
   const row = result.rows[0];
+  if (!row.activation_status) {
+    throw Object.assign(new Error('Installation ist fuer diese Lizenz nicht bekannt'), { statusCode: 404 });
+  }
+  const publicKey = cryptoPublicKey(config.signingPublicKeyPem);
+  const verification = verifyLicenseArtifact(artifact, publicKey, { expectedKid: config.signingKeyId });
+  if (!verification.valid) {
+    throw Object.assign(new Error('Lizenzartefakt ist nicht gueltig'), { statusCode: 409 });
+  }
+  if (!row.artifact || canonicalStringify(row.artifact) !== canonicalStringify(artifact)) {
+    throw Object.assign(new Error('Lizenzartefakt stimmt nicht mit der gespeicherten Lizenz ueberein'), { statusCode: 409 });
+  }
   if (row.product_status === 'deaktiviert') {
     throw Object.assign(new Error('Produkt ist deaktiviert'), { statusCode: 409 });
   }
@@ -460,9 +532,8 @@ async function statusLicense(pool, config, input, audit) {
       throw Object.assign(new Error('Lizenzprodukt stimmt nicht mit dem verwalteten Produkt ueberein'), { statusCode: 409 });
     }
   }
-  const publicKey = cryptoPublicKey(config.signingPublicKeyPem);
   const evaluation = evaluateLicenseArtifact({
-    artifact: row.artifact,
+    artifact,
     publicKey,
     now: new Date(),
     lastVerifiedAt: row.last_checked_at,

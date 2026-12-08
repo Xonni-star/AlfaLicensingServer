@@ -155,6 +155,7 @@ function adminRoutes(pool, config) {
         productId: req.body?.productId,
         edition: req.body?.edition,
         expiresAt: req.body?.expiresAt,
+        activationLimit: req.body?.activationLimit,
         entitlements: req.body?.entitlements
       }, {
         actor: req.admin.email,

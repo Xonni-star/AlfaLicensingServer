@@ -24,7 +24,6 @@ Die folgenden Werte sind erforderlich:
 - `LICENSE_SIGNING_KEY_ID`: eindeutige Kennung des Signaturschlüssels
 - `LICENSE_ADMIN_EMAIL`: Administrator-E-Mail
 - `LICENSE_ADMIN_PASSWORD_HASH`: erzeugter scrypt-Passworthash
-- `LICENSE_ACTIVATION_API_TOKEN`: separates Aktivierungs-API-Token
 - `PRODUCT_KEY_HMAC_SECRET`: separates, mindestens 32 Zeichen langes HMAC-Secret fuer Produktschluessel
 - `PUBLIC_BASE_PATH`: Basis-Pfad der Anwendung, Standard `/lizens/alfa/server`
 - `PUBLIC_ORIGIN`: externe vollständige Public-URL, standardmäßig `https://alfasecuritysoft.de/lizens/alfa/server`
@@ -101,6 +100,8 @@ Wichtige Betriebsregeln:
 - Ed25519-signierte Lizenzartefakte enthalten eine KID-Angabe.
 - Private Signaturschlüssel werden nur in der Laufzeitkonfiguration gehalten.
 - Aktivierungs- und Adminschnittstellen sind getrennt.
+- `POST /api/v1/activate` und `POST /api/v1/status` sind öffentlich, benötigen aber kein Bearer-Token; das Ed25519-signierte Artefakt und die registrierte Installation autorisieren die Anfrage.
+- Aktivierungslimits werden pro Lizenz serverseitig erzwungen.
 - Nicht lizenzpflichtige Sicherheits- und Objektberechtigungsfunktionen dürfen nicht still durch Lizenzserverausfälle verändert werden.
 
 ## Backup und Restore
