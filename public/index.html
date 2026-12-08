@@ -73,13 +73,10 @@
               <h2>Produkt anlegen</h2>
               <form id="product-form" class="form-grid">
                 <label>
-                  Schluessel
-                  <input name="slug" type="text" minlength="2" maxlength="100" pattern="[a-z0-9][a-z0-9_-]*" required>
-                </label>
-                <label>
                   Name
                   <input name="name" type="text" minlength="2" maxlength="200" required>
                 </label>
+                <p class="notice-inline">Der Produktschluessel wird automatisch kryptografisch erzeugt und nur einmal angezeigt.</p>
                 <button class="button button-primary" type="submit">Produkt speichern</button>
               </form>
             </article>
@@ -88,7 +85,7 @@
               <div class="table-wrap">
                 <table>
                   <thead>
-                    <tr><th>Name</th><th>Schluessel</th><th>Status</th><th>ID</th><th>Aktionen</th></tr>
+                    <tr><th>Name</th><th>Schluessel-Praefix</th><th>Status</th><th>ID</th><th>Aktionen</th></tr>
                   </thead>
                   <tbody id="product-table"></tbody>
                 </table>

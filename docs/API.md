@@ -84,3 +84,5 @@ Die Admin-API verwendet eine HttpOnly-Session und CSRF-Token.
 - `GET /admin/api/audit`
 
 Mutierende Admin-Requests benötigen `X-CSRF-Token`. `Origin` muss dem Host oder der konfigurierten öffentlichen Adresse entsprechen.
+
+`POST /admin/api/products` akzeptiert ausschließlich `name`. Der Server generiert einen eindeutigen Produktschlüssel, speichert nur dessen HMAC-SHA256-Wert und gibt den Klartext einmalig als `product.oneTimeKey` zurück. Das Feld darf nicht in Audit- oder Logdaten übernommen werden.

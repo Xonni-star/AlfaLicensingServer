@@ -25,6 +25,7 @@ Die folgenden Werte sind erforderlich:
 - `LICENSE_ADMIN_EMAIL`: Administrator-E-Mail
 - `LICENSE_ADMIN_PASSWORD_HASH`: erzeugter scrypt-Passworthash
 - `LICENSE_ACTIVATION_API_TOKEN`: separates Aktivierungs-API-Token
+- `PRODUCT_KEY_HMAC_SECRET`: separates, mindestens 32 Zeichen langes HMAC-Secret fuer Produktschluessel
 - `PUBLIC_BASE_PATH`: Basis-Pfad der Anwendung, Standard `/lizens/alfa/server`
 - `PUBLIC_ORIGIN`: externe vollständige Public-URL, standardmäßig `https://alfasecuritysoft.de/lizens/alfa/server`
 - `COOKIE_PATH`: Cookie-Pfad, für den Public-Betrieb `/lizens/alfa/server`
@@ -82,6 +83,8 @@ Der Lizenzserver verwaltet ausschließlich Produkte von ALFA Security Soft. Die 
 - Lizenz nur für ein aktives verwaltetes Produkt ausstellen.
 
 Beim ersten Start werden keine Produkte angelegt. Wachtwerk-Pro kann als reales erstes Produkt über die Adminoberfläche angelegt werden.
+
+Beim Anlegen eines Produkts generiert der Server einen kryptografisch sicheren Schlüssel im Format `ALFA-<Produktpraefix>-<128-Bit-Entropie>` mit Base32-Entropie, zum Beispiel `ALFA-WAC-<26-Zeichen>`. Der Klartext wird nur einmal in der HTTP-Antwort angezeigt. Gespeichert werden ausschließlich der HMAC-SHA256-Wert mit `PRODUCT_KEY_HMAC_SECRET`, ein nicht-geheimer Schlüsselpräfix und das interne Produktfeld. Das Formular enthält kein Eingabefeld für Produktschlüssel. Der Klartext darf nicht in Auditdaten, Logs oder persistentem Browser-Code erscheinen.
 
 ## Datenbank und Migrationen
 

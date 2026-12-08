@@ -107,7 +107,7 @@ async function loadProducts() {
     ? data.products.map((product) => `
         <tr>
           <td>${escapeHtml(product.name)}</td>
-          <td><code>${escapeHtml(product.slug)}</code></td>
+          <td><code>${escapeHtml(product.key_prefix || '-')}</code></td>
           <td><span class="status">${escapeHtml(product.status)}</span></td>
           <td><code>${escapeHtml(product.id)}</code></td>
           <td>
@@ -239,15 +239,14 @@ document.querySelector('#product-form').addEventListener('submit', async (event)
   event.preventDefault();
   const form = event.currentTarget;
   try {
-    await api('/admin/api/products', {
+    const data = await api('/admin/api/products', {
       method: 'POST',
       body: JSON.stringify({
-        slug: form.elements.slug.value,
         name: form.elements.name.value
       })
     });
     form.reset();
-    showNotice('Produkt angelegt.');
+    showNotice(`Einmaliger Produktschluessel: ${data.product.oneTimeKey}`);
     await loadProducts();
   } catch (error) {
     showNotice(error.message, true);
@@ -260,12 +259,10 @@ document.querySelector('#product-table').addEventListener('click', async (event)
     const row = editButton.closest('tr');
     const name = window.prompt('Neuer Produktname', row.children[0].textContent);
     if (name === null) return;
-    const slug = window.prompt('Neuer Produktschluessel', row.children[1].textContent);
-    if (slug === null) return;
     try {
       await api(`/admin/api/products/${encodeURIComponent(editButton.dataset.editProduct)}`, {
         method: 'PATCH',
-        body: JSON.stringify({ name, slug })
+        body: JSON.stringify({ name })
       });
       showNotice('Produkt aktualisiert.');
       await loadProducts();

@@ -14,7 +14,8 @@ Stand: 8. Dezember 2026
 - Docker Compose-Konfiguration mit temporären Validierungswerten: erfolgreich.
 - Docker-Image `xonni-star-upgraded-system-app`: erfolgreich gebaut.
 - Temporärer Compose-Stack mit PostgreSQL 16 und Lizenzserver: erfolgreich gestartet.
-- `npm test`: 15 Tests bestanden, 0 fehlgeschlagen, einschließlich Produktverwaltung, Basis-Pfad, Cookie-Pfad, CSRF und Same-Origin.
+- `npm test`: 18 Tests bestanden, 0 fehlgeschlagen, einschließlich Produktverwaltung, Produktschlüssel-HMAC, Collision-Retry, Basis-Pfad, Cookie-Pfad, CSRF und Same-Origin.
+- Produktschlüssel-Test: Format, Zufallsentropie, HMAC-SHA256, Collision-Retry und fehlende Klartextpersistenz in Auditdaten geprüft.
 - Public-Base-Path-Test für `/lizens/alfa/server/admin`, `/lizens/alfa/server/api/health` und `/lizens/alfa/server/app.css`: erfolgreich.
 - Docker-Image wurde erfolgreich gebaut.
 - Temporärer PostgreSQL-16-/Lizenzserver-Stack wurde erfolgreich gestartet.
@@ -23,6 +24,8 @@ Stand: 8. Dezember 2026
 - `/lizens/alfa/server/app.css`: HTTP 200.
 - `/lizens/alfa/server/api/v1/public-key/validation-only-key`: HTTP 200.
 - Migrationen `0001_initial` und `0002_products` wurden auf der temporären Datenbank angewendet.
+- Migration `0003_product_keys` wurde auf der temporären Datenbank angewendet.
+- Docker-Smoke wurde mit einem temporären `PRODUCT_KEY_HMAC_SECRET` ausgeführt.
 - Temporäre Container und Datenbankvolumen wurden nach dem Smoke-Test entfernt.
 - `GET /api/health`: HTTP 200 mit `ok: true`.
 - `GET /api/v1/public-key/validation-only-key`: HTTP 200 mit Ed25519-Public-Key.

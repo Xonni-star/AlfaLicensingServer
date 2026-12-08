@@ -18,3 +18,5 @@ migrations/0002_activation.sql
 ```
 
 Die Migration muss neue Tabellen, Indizes oder CHECK-Constraints vollständig enthalten. Down-SQL ist separat in der Betriebsdokumentation zu verwalten.
+
+Migration `0003_product_keys` ergänzt die Produkt-Key-Felder `key_hash` und `key_prefix`. Bestehende Produktzeilen ohne Produktschlüssel-Hash werden deaktiviert, damit kein ungesicherter Legacy-Key als gültig behandelt werden kann. Neue Produkte erhalten den Hash erst über die serverseitige Generatorlogik.
