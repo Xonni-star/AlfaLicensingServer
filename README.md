@@ -87,6 +87,29 @@ Beim Anlegen eines Produkts generiert der Server einen kryptografisch sicheren S
 
 Für Wachtwerk-Pro kann im Lizenzformular das Modul `Zeit-/Arbeitszeiterfassung` freigeschaltet werden. Das Ed25519-signierte Artefakt enthält dann `entitlements.time_tracking` mit `enabled: true` und dem gewählten `limitValue`. Optional können `deviceLimit` und `employeeLimit` gesetzt werden. Die Felder werden ebenfalls in der Datenbank persistiert und gegen positive Ganzzahlen bis `1000000` validiert.
 
+## Dokumentation des time_tracking-Moduls
+
+- [Lizenzmodell und signiertes Artefakt](docs/TIME_TRACKING_LICENSE.md)
+- [Adminoberfläche und Lizenzverwaltung](docs/TIME_TRACKING_ADMIN.md)
+- [Migration, Docker, Caddy und Redeploy](docs/TIME_TRACKING_DEPLOYMENT.md)
+- [Lokale Test- und Docker-Ergebnisse](docs/TIME_TRACKING_TEST_REPORT.md)
+- [16-Punkte-Abschlussbericht](docs/TIME_TRACKING_FINAL_REPORT.md)
+
+## Betrieb des time_tracking-Moduls
+
+Vor dem ersten Einsatz muss die aktualisierte Anwendung auf dem Zielhost deployed werden. Beim Start werden bestehende Migrationen einschließlich `0005_time_tracking.sql` angewendet. Die öffentliche Admin- und Public-UI ist erst nach dem Redeploy sichtbar; ein lokaler Docker-Build oder ein Git-Push aktualisiert den Live-Server nicht automatisch.
+
+Vor einer echten Freischaltung sind erforderlich:
+
+- Migration `0005_time_tracking` auf der tatsächlichen Datenbank prüfen;
+- reale Signatur-, Admin- und Datenbank-Secrets geschützt bereitstellen;
+- Caddy und HTTPS neu laden beziehungsweise die Container neu starten;
+- `https://alfasecuritysoft.de/lizens/alfa/server/admin` nach dem Redeploy im Browser prüfen;
+- eine echte Wachtwerk-Pro-Lizenz mit bewusst gewählten Limits ausstellen;
+- Aktivierung und Statusprüfung mit einer autorisierten Installation durchführen.
+
+SSH allein bestätigt keinen Deployment-Zugriff. DNS, TLS, Registry, Datenbankmigration und öffentliche UI müssen separat verifiziert werden. Keine privaten Schlüssel oder echte Geheimnisse in Git oder Dateien des Repositorys aufnehmen.
+
 ## Datenbank und Migrationen
 
 Beim Start werden alle noch nicht angewendeten SQL-Migrationen aus `migrations/` in einer Einzelsql-Transaktion angewendet. Bereits angewendete Migrationen werden per SHA-256-Prüfsumme gegen Änderungen geschützt.
