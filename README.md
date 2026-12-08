@@ -1,0 +1,94 @@
+# Alfa Lizenzserver
+
+Eigenständiger Node-22-/Express-5-Lizenzserver mit PostgreSQL 16. Die Anwendung verwaltet Tenants, signierte Lizenzen, Entitlements, Aktivierungen, Widerrufe und Auditdaten ohne Demo-, Seed- oder Integrationsdaten.
+
+## Voraussetzungen
+
+- Node.js 22 oder neuer
+- PostgreSQL 16 oder ein Docker-Compose-PostgreSQL-Container
+- Docker Engine und Docker Compose für den Containerbetrieb
+- Caddy für optionales HTTPS-Terminating
+
+## Konfiguration
+
+Beginnen Sie mit der Vorlage:
+
+```sh
+cp .env.example .env
+```
+
+Die folgenden Werte sind erforderlich:
+
+- `LICENSE_DB_PASSWORD`: Datenbankpasswort
+- `LICENSE_SIGNING_PRIVATE_KEY_PEM`: Ed25519-Privatschlüssel im PEM-Format
+- `LICENSE_SIGNING_KEY_ID`: eindeutige Kennung des Signaturschlüssels
+- `LICENSE_ADMIN_EMAIL`: Administrator-E-Mail
+- `LICENSE_ADMIN_PASSWORD_HASH`: geprüfter bcrypt-/Passworthash
+- `LICENSE_ACTIVATION_API_TOKEN`: separates Aktivierungs-API-Token
+
+Echte Secrets dürfen nicht in Git, Images, Docker-Build-Kontexten, Compose-Dateien oder Logs gelangen. Verwenden Sie für den Betrieb einen Secret-Manager oder geschützte Environment-/Dateiablage. Der Signaturschlüssel kann als `LICENSE_SIGNING_PRIVATE_KEY_PEM` aus einer geschützten Environment-Datei oder einem gemounteten Secret bereitgestellt werden.
+
+Ein neues Signaturschlüsselpaar und einen Passwort-Hash erzeugen Sie lokal mit:
+
+```sh
+npm run generate-keypair
+npm run hash-password
+```
+
+Die Ausgabe enthält sensible Daten und darf nicht committed werden. Private Schlüssel und generierte `.env`-Dateien sind in `.gitignore` ausgeschlossen.
+
+## Lokaler Betrieb
+
+```sh
+npm ci
+npm test
+npm audit
+docker compose up -d --build
+curl -fsS http://127.0.0.1:8096/api/health
+```
+
+Die Adminoberfläche wird standardmäßig unter `http://127.0.0.1:8096/admin` bereitgestellt.
+
+Für den Produktiv-Compose-Overlay:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile public up -d --build
+```
+
+Der öffentliche Caddy-Endpunkt verwendet `LICENSE_PUBLIC_DOMAIN`. Er dient nicht als Ersatz für echte TLS-Zertifikate, Secret-Verwaltung oder Datenbankzugriffskontrollen.
+
+## Datenbank und Migrationen
+
+Beim Start werden alle noch nicht angewendeten SQL-Migrationen aus `migrations/` in einer Einzelsql-Transaktion angewendet. Bereits angewendete Migrationen werden per SHA-256-Prüfsumme gegen Änderungen geschützt.
+
+Neue Migrationen erhalten eine höhere, unveränderliche Versionsnummer. Die erste Migration legt keine Demo-, Tenant-, Lizenz- oder Aktivierungszeilen an.
+
+## API
+
+Die öffentliche API, Aktivierungs- und Status-Endpunkte sowie die Adminschnittstelle sind in [docs/API.md](docs/API.md) beschrieben.
+
+Wichtige Betriebsregeln:
+
+- Ed25519-signierte Lizenzartefakte enthalten eine KID-Angabe.
+- Private Signaturschlüssel werden nur in der Laufzeitkonfiguration gehalten.
+- Aktivierungs- und Adminschnittstellen sind getrennt.
+- Nicht lizenzpflichtige Sicherheits- und Objektberechtigungsfunktionen dürfen nicht still durch Lizenzserverausfälle verändert werden.
+
+## Backup und Restore
+
+```sh
+./scripts/backup.sh
+./scripts/restore.sh backups/license-server-YYYYMMDD-HHMMSS.sql.gz
+```
+
+Backups werden unter `backups/` mit Dateirechten `0600` erstellt. Das Verzeichnis ist von Git ausgeschlossen. Vor einem Restore muss die Datenbank isoliert und das Backup verschlüsselt übertragen bzw. verschlüsselt gespeichert sein.
+
+Der Restore fordert eine manuelle Eingabe `JA` und führt das SQL in einer Einzelsql-Transaktion aus. Weitere Einzelheiten stehen in [docs/OPERATIONS.md](docs/OPERATIONS.md), [docs/MIGRATION.md](docs/MIGRATION.md) und [docs/KEY_ROTATION.md](docs/KEY_ROTATION.md).
+
+## Sicherheit
+
+- Keine privaten PEM-, P12-, PFX- oder Schlüsseldateien in Git
+- Keine echten Datenbank-, Admin- oder Aktivierungstokens in der Umgebungsvorlage
+- Keine Signaturen, privaten Schlüssel, Passwörter oder Aktivierungstokens in Logs
+- Produktivbetrieb nur über HTTPS und geschützte Datenbankzugänge
+- Regelmäßige Recovery-Tests und Rotation der Signaturschlüssel
