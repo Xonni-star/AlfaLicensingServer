@@ -309,6 +309,7 @@ document.querySelector('#license-form').addEventListener('submit', async (event)
         productId: form.elements.productId.value,
         edition: form.elements.edition.value,
         expiresAt: new Date(`${date}T23:59:59.000Z`).toISOString(),
+        activationLimit: form.elements.activationLimit.value || null,
         entitlements
       })
     });

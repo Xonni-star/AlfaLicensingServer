@@ -7,10 +7,11 @@ const { listMigrations } = require('../src/db/migrate');
 
 test('Migrationen sind versioniert und enthalten keine Demodaten', () => {
   const migrations = listMigrations(path.join(__dirname, '..', 'migrations'));
-  assert.equal(migrations.length, 3);
+  assert.equal(migrations.length, 4);
   assert.equal(migrations[0].version, '0001_initial');
   assert.equal(migrations[1].version, '0002_products');
   assert.equal(migrations[2].version, '0003_product_keys');
+  assert.equal(migrations[3].version, '0004_activation_limit');
 
   for (const migration of migrations) {
     assert.doesNotMatch(migration.sql, /\bINSERT\s+INTO\b/i);
@@ -33,4 +34,5 @@ test('Migrationen sind versioniert und enthalten keine Demodaten', () => {
   assert.match(migrations[1].sql, /ADD COLUMN IF NOT EXISTS product_id/i);
   assert.match(migrations[2].sql, /ADD COLUMN IF NOT EXISTS key_hash/i);
   assert.match(migrations[2].sql, /CREATE UNIQUE INDEX IF NOT EXISTS products_key_hash_idx/i);
+  assert.match(migrations[3].sql, /ADD COLUMN IF NOT EXISTS activation_limit/i);
 });

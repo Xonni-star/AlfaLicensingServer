@@ -23,13 +23,7 @@ Gibt Algorithmus und öffentlichen PEM-Schlüssel des aktiven KID zurück.
 
 ## Aktivierungs-API
 
-Diese Endpunkte benötigen:
-
-```text
-Authorization: Bearer <LICENSE_ACTIVATION_API_TOKEN>
-```
-
-Das Aktivierungstoken darf nicht im Browser, in Logs oder im signierten Lizenzartefakt stehen.
+Diese öffentlichen Endpunkte benötigen kein Bearer-Token. Die Autorisierung erfolgt ausschließlich über das Ed25519-signierte Lizenzartefakt, die Lizenz-ID, den aktiven Lizenz-/Tenant-/Produktstatus und die serverseitig registrierte Installation.
 
 ### `POST /api/v1/activate`
 
@@ -37,7 +31,12 @@ Eingabe:
 
 ```json
 {
-  "artifact": {},
+  "artifact": {
+    "alg": "Ed25519",
+    "kid": "key-id",
+    "payload": {},
+    "signature": "base64url-signatur"
+  },
   "installationId": "installationskennung"
 }
 ```
@@ -50,6 +49,10 @@ Prüfungen:
 - aktiver Tenant und Lizenzstatus;
 - Ablaufdatum;
 - nicht widerrufene Aktivierung;
+- produktgebundene Lizenz-ID;
+- aktives Aktivierungslimit;
+- keine Manipulation des gespeicherten Artefakts;
+- keine mehrfache separate Aktivierung derselben Installation;
 - bekannte Entitlements.
 
 ### `POST /api/v1/status`
@@ -58,7 +61,7 @@ Eingabe:
 
 ```json
 {
-  "licenseId": "lizenzkennung",
+  "artifact": {},
   "installationId": "installationskennung"
 }
 ```

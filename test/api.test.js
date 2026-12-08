@@ -13,7 +13,6 @@ function createServer(pool, overrides = {}) {
     signingPrivateKey: privateKey,
     signingPublicKeyPem: publicKey,
     signingKeyId: 'test-key',
-    activationApiToken: 'test-activation-token-at-least-32-characters',
     publicOrigin: '',
     publicBasePath: '/lizens/alfa/server',
     cookiePath: '/',
@@ -78,7 +77,7 @@ test('Public key endpoint exposes only active signing key metadata', async () =>
   }
 });
 
-test('Activation endpoint rejects missing bearer token', async () => {
+test('Activation endpoint requires the signed artifact without bearer authentication', async () => {
   const pool = { async query() { return { rows: [] }; } };
   const { server, url } = await createServer(pool);
   try {
@@ -87,7 +86,22 @@ test('Activation endpoint rejects missing bearer token', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({})
     });
-    assert.equal(response.status, 401);
+    assert.equal(response.status, 400);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Status endpoint requires the signed artifact without bearer authentication', async () => {
+  const pool = { async query() { return { rows: [] }; } };
+  const { server, url } = await createServer(pool);
+  try {
+    const response = await fetch(`${url}/api/v1/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ installationId: 'unknown-installation-id' })
+    });
+    assert.equal(response.status, 400);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
