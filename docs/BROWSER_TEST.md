@@ -10,6 +10,9 @@ Diese Prüfschritte gelten fuer den Lizenzserver. Kein Schritt erzeugt Demo-, Se
 4. Alternativ `http://127.0.0.1:8096/lizens/alfa/server/admin` pruefen.
 5. Mit den konfigurierten Administratorzugangsdaten anmelden.
 6. Unter **Produkte** ein reales Testprodukt anlegen.
+   - Kein Produktschlüsselfeld ist sichtbar.
+   - Nach erfolgreicher Anlage wird der automatisch erzeugte Klartext einmalig angezeigt.
+   - Der Klartext darf nicht nachladebar im Browser, Log oder Audit erscheinen.
 7. Unter **Tenants** einen realen Tenant anlegen.
 8. Unter **Lizenzen** das Testprodukt auswählen und eine Lizenz ausstellen.
 9. Produkt bearbeiten und deaktivieren; eine Lizenz darf danach nicht mehr fuer das deaktivierte Produkt ausgestellt werden.

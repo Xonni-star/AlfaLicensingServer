@@ -4,14 +4,10 @@ const crypto = require('crypto');
 const { createLicenseArtifact } = require('../crypto/license-signing');
 const { normalizeEntitlements, evaluateLicenseArtifact } = require('./license-policy');
 const { writeAudit } = require('../db/audit');
-
-function normalizeProductSlug(value) {
-  const slug = String(value || '').trim().toLowerCase();
-  if (!/^[a-z0-9][a-z0-9_-]{1,99}$/.test(slug)) {
-    throw Object.assign(new Error('Produktschluessel ist ungueltig'), { statusCode: 400 });
-  }
-  return slug;
-}
+const {
+  generateProductKey,
+  hmacProductKey
+} = require('../crypto/product-key');
 
 function normalizeProductName(value) {
   const name = String(value || '').trim();
@@ -21,36 +17,59 @@ function normalizeProductName(value) {
   return name;
 }
 
-async function createProduct(pool, input, audit) {
-  const slug = normalizeProductSlug(input.slug);
+function deriveProductSlug(name) {
+  const base = String(name || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  return base || 'alfa-product';
+}
+
+async function createProduct(pool, config, input, audit) {
   const name = normalizeProductName(input.name);
   const id = crypto.randomUUID();
-  try {
-    await pool.query(
-      `INSERT INTO products (id,slug,name,status)
-       VALUES ($1,$2,$3,'aktiv')`,
-      [id, slug, name]
-    );
-  } catch (error) {
-    if (error.code === '23505') {
-      throw Object.assign(new Error('Produktschluessel ist bereits vorhanden'), { statusCode: 409 });
+  const baseSlug = deriveProductSlug(name);
+  let lastError = null;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const slug = attempt === 0 ? baseSlug : `${baseSlug}-${crypto.randomBytes(3).toString('hex')}`;
+    const plaintextKey = generateProductKey(name);
+    const keyHash = hmacProductKey(config.productKeyHmacSecret, plaintextKey);
+    const keyPrefix = plaintextKey.split('-').slice(0, 2).join('-');
+    try {
+      await pool.query(
+        `INSERT INTO products (id,slug,name,status,key_hash,key_prefix)
+         VALUES ($1,$2,$3,'aktiv',$4,$5)`,
+        [id, slug, name, keyHash, keyPrefix]
+      );
+      await writeAudit(pool, {
+        actor: audit.actor,
+        action: 'product_created',
+        subjectType: 'product',
+        subjectId: id,
+        detail: { slug, name, keyPrefix },
+        requestId: audit.requestId
+      });
+      return { id, slug, name, status: 'aktiv', keyPrefix, oneTimeKey: plaintextKey };
+    } catch (error) {
+      if (error.code === '23505') {
+        lastError = error;
+        continue;
+      }
+      throw error;
     }
-    throw error;
   }
-  await writeAudit(pool, {
-    actor: audit.actor,
-    action: 'product_created',
-    subjectType: 'product',
-    subjectId: id,
-    detail: { slug, name },
-    requestId: audit.requestId
+  throw Object.assign(lastError || new Error('Produktschluessel konnte nicht eindeutig erzeugt werden'), {
+    statusCode: 409,
+    message: 'Ein eindeutiger Produktschluessel konnte nicht erzeugt werden'
   });
-  return { id, slug, name, status: 'aktiv' };
 }
 
 async function listProducts(pool) {
   const { rows } = await pool.query(
-    'SELECT id,slug,name,status,created_at,updated_at FROM products ORDER BY name,slug,id'
+    'SELECT id,slug,name,status,key_prefix,created_at,updated_at FROM products ORDER BY name,slug,id'
   );
   return rows;
 }
@@ -58,11 +77,10 @@ async function listProducts(pool) {
 async function updateProduct(pool, id, input, audit) {
   const cleanId = String(id || '').trim();
   if (!cleanId) throw Object.assign(new Error('Produkt-ID fehlt'), { statusCode: 400 });
-  const fields = await pool.query('SELECT id,slug,name,status FROM products WHERE id=$1', [cleanId]);
+  const fields = await pool.query('SELECT id,slug,name,status,key_prefix FROM products WHERE id=$1', [cleanId]);
   if (!fields.rows.length) throw Object.assign(new Error('Produkt nicht gefunden'), { statusCode: 404 });
 
   const current = fields.rows[0];
-  const slug = input.slug === undefined ? current.slug : normalizeProductSlug(input.slug);
   const name = input.name === undefined ? current.name : normalizeProductName(input.name);
   const status = input.status === undefined ? current.status : String(input.status || '').trim();
   if (!['aktiv', 'deaktiviert'].includes(status)) {
@@ -72,9 +90,9 @@ async function updateProduct(pool, id, input, audit) {
   try {
     await pool.query(
       `UPDATE products
-          SET slug=$2,name=$3,status=$4,updated_at=now()
+          SET name=$2,status=$3,updated_at=now()
         WHERE id=$1`,
-      [cleanId, slug, name, status]
+      [cleanId, name, status]
     );
   } catch (error) {
     if (error.code === '23505') {
@@ -87,10 +105,10 @@ async function updateProduct(pool, id, input, audit) {
     action: 'product_updated',
     subjectType: 'product',
     subjectId: cleanId,
-    detail: { slug, name, status },
+    detail: { slug: current.slug, name, status, keyPrefix: current.key_prefix || null },
     requestId: audit.requestId
   });
-  return { id: cleanId, slug, name, status };
+  return { id: cleanId, slug: current.slug, name, status, keyPrefix: current.key_prefix || null };
 }
 
 function cryptoPublicKey(pem) {

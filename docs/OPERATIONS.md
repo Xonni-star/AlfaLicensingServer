@@ -48,6 +48,14 @@ LICENSE_PUBLIC_DOMAIN=alfasecuritysoft.de
 COOKIE_SECURE=true
 ```
 
+Ein weiteres Pflicht-Secret ist:
+
+```text
+PRODUCT_KEY_HMAC_SECRET=<mindestens 32 zufaellige Zeichen>
+```
+
+Es muss außerhalb von Git in einem Secret-Manager oder einer geschützten Environment-/Dateiablage liegen. Eine Änderung invalidiert die Zuordnung vorhandener gespeicherter Produkt-Key-Hashes nicht automatisch; deshalb keine Rotation ohne Migrations-/Bereinigungsplan durchführen.
+
 Caddy darf keine stillen Aliasse für andere Schreibweisen einrichten. Insbesondere wird kein `license`, `lizenz`, `licenses` oder anderer Weg ergänzt.
 
 DNS/TLS sind externe Änderungen:

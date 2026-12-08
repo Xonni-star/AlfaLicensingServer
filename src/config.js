@@ -34,7 +34,8 @@ function loadConfig(env = process.env) {
     LICENSE_SIGNING_KEY_ID: env.LICENSE_SIGNING_KEY_ID,
     LICENSE_ADMIN_EMAIL: env.LICENSE_ADMIN_EMAIL,
     LICENSE_ADMIN_PASSWORD_HASH: env.LICENSE_ADMIN_PASSWORD_HASH,
-    LICENSE_ACTIVATION_API_TOKEN: env.LICENSE_ACTIVATION_API_TOKEN
+    LICENSE_ACTIVATION_API_TOKEN: env.LICENSE_ACTIVATION_API_TOKEN,
+    PRODUCT_KEY_HMAC_SECRET: env.PRODUCT_KEY_HMAC_SECRET
   };
   const missing = Object.entries(required).filter(([, value]) => !String(value || '').trim()).map(([key]) => key);
   if (missing.length) throw new Error(`Fehlende Pflichtkonfiguration: ${missing.join(', ')}`);
@@ -44,6 +45,9 @@ function loadConfig(env = process.env) {
   }
   if (String(required.LICENSE_ACTIVATION_API_TOKEN).length < 32) {
     throw new Error('LICENSE_ACTIVATION_API_TOKEN muss mindestens 32 Zeichen lang sein');
+  }
+  if (String(required.PRODUCT_KEY_HMAC_SECRET).length < 32) {
+    throw new Error('PRODUCT_KEY_HMAC_SECRET muss mindestens 32 Zeichen lang sein');
   }
 
   let privateKey;
@@ -77,6 +81,7 @@ function loadConfig(env = process.env) {
     adminEmail: String(required.LICENSE_ADMIN_EMAIL).trim().toLowerCase(),
     adminPasswordHash: required.LICENSE_ADMIN_PASSWORD_HASH,
     activationApiToken: required.LICENSE_ACTIVATION_API_TOKEN,
+    productKeyHmacSecret: required.PRODUCT_KEY_HMAC_SECRET,
     publicOrigin,
     publicBasePath,
     cookiePath,

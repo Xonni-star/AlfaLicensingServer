@@ -98,8 +98,7 @@ function adminRoutes(pool, config) {
 
   router.post('/products', requireAdminSession, requireCsrf, sameOrigin, async (req, res, next) => {
     try {
-      const product = await createProduct(pool, {
-        slug: req.body?.slug,
+      const product = await createProduct(pool, config, {
         name: req.body?.name
       }, {
         actor: req.admin.email,
@@ -115,7 +114,6 @@ function adminRoutes(pool, config) {
   router.patch('/products/:id', requireAdminSession, requireCsrf, sameOrigin, async (req, res, next) => {
     try {
       const product = await updateProduct(pool, req.params.id, {
-        slug: req.body?.slug,
         name: req.body?.name,
         status: req.body?.status
       }, {
