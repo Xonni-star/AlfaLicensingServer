@@ -213,9 +213,17 @@ async function createLicense(pool, config, input, audit) {
     );
     for (const [feature, value] of Object.entries(entitlements)) {
       await client.query(
-        `INSERT INTO license_entitlements (license_id,feature,enabled,limit_value)
-         VALUES ($1,$2,$3,$4)`,
-        [id, feature, value.enabled, value.limitValue]
+        `INSERT INTO license_entitlements
+           (license_id,feature,enabled,limit_value,device_limit,employee_limit)
+         VALUES ($1,$2,$3,$4,$5,$6)`,
+        [
+          id,
+          feature,
+          value.enabled,
+          value.limitValue,
+          value.deviceLimit ?? null,
+          value.employeeLimit ?? null
+        ]
       );
     }
     await client.query(
@@ -267,7 +275,12 @@ async function listLicenses(pool) {
             l.issued_at,l.expires_at,l.revoked_at,l.revoke_reason,l.created_at,
             COALESCE(
               jsonb_object_agg(le.feature,
-                jsonb_build_object('enabled',le.enabled,'limitValue',le.limit_value)
+                jsonb_build_object(
+                  'enabled',le.enabled,
+                  'limitValue',le.limit_value,
+                  'deviceLimit',le.device_limit,
+                  'employeeLimit',le.employee_limit
+                )
               ) FILTER (WHERE le.feature IS NOT NULL),
               '{}'::jsonb
             ) AS entitlements

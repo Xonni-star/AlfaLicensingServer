@@ -123,6 +123,9 @@ test('Exact public base path serves health, admin and assets', async () => {
     assert.equal(admin.status, 200);
     const html = await admin.text();
     assert.match(html, /\/lizens\/alfa\/server\/app\.css/);
+    assert.match(html, /value="time_tracking"/);
+    assert.match(html, /Geräte-Limit/);
+    assert.match(html, /Mitarbeiter-Limit/);
     assert.doesNotMatch(html, /__ALFA_BASE_PATH__/);
 
     const asset = await fetch(`${url}/lizens/alfa/server/app.css`);

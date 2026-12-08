@@ -89,3 +89,18 @@ Die Admin-API verwendet eine HttpOnly-Session und CSRF-Token.
 Mutierende Admin-Requests benötigen `X-CSRF-Token`. `Origin` muss dem Host oder der konfigurierten öffentlichen Adresse entsprechen.
 
 `POST /admin/api/products` akzeptiert ausschließlich `name`. Der Server generiert einen eindeutigen Produktschlüssel, speichert nur dessen HMAC-SHA256-Wert und gibt den Klartext einmalig als `product.oneTimeKey` zurück. Das Feld darf nicht in Audit- oder Logdaten übernommen werden.
+
+## Zeit-/Arbeitszeiterfassung
+
+`POST /admin/api/licenses` akzeptiert `time_tracking` als Entitlement. Das signierte Artefakt enthält bei aktivierter Freischaltung:
+
+```json
+{
+  "enabled": true,
+  "limitValue": 250,
+  "deviceLimit": 40,
+  "employeeLimit": 100
+}
+```
+
+`limitValue`, `deviceLimit` und `employeeLimit` sind positive Ganzzahlen bis `1000000`. `deviceLimit` und `employeeLimit` sind optional. Bei leeren Eingaben werden sie nicht in das signierte Entitlement aufgenommen. Die Pluralformen `devicesLimit` und `employeesLimit` werden beim API-Import für bestehende Integrationen akzeptiert und beim Signieren in die kanonischen Felder `deviceLimit` bzw. `employeeLimit` übernommen.

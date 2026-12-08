@@ -33,6 +33,37 @@ test('Ed25519 license artifact is valid and contains no private key', () => {
   assert.equal(verifyLicenseArtifact(artifact, publicKey).valid, true);
 });
 
+test('time_tracking entitlement is signed with singular device and employee limits', () => {
+  const { privateKey, publicKey } = keyPair();
+  const artifact = createLicenseArtifact({
+    licenseId: 'lic-time-tracking',
+    tenantId: 'tenant-time-tracking',
+    productId: 'product-time-tracking',
+    product: 'wachtwerk-pro',
+    edition: 'pro',
+    issuedAt: '2026-01-01T00:00:00.000Z',
+    expiresAt: '2027-01-01T00:00:00.000Z',
+    entitlements: {
+      time_tracking: {
+        enabled: true,
+        limitValue: 250,
+        deviceLimit: 40,
+        employeeLimit: 100
+      }
+    },
+    kid: 'key-time-tracking',
+    privateKey
+  });
+
+  assert.equal(verifyLicenseArtifact(artifact, publicKey).valid, true);
+  assert.deepEqual(artifact.payload.entitlements.time_tracking, {
+    enabled: true,
+    limitValue: 250,
+    deviceLimit: 40,
+    employeeLimit: 100
+  });
+});
+
 test('Tampered payload and wrong public key are rejected', () => {
   const first = keyPair();
   const second = keyPair();

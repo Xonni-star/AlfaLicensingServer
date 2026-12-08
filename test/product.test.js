@@ -2,10 +2,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const {
   createProduct,
   listProducts,
-  updateProduct
+  updateProduct,
+  createLicense
 } = require('../src/licensing/license-service');
 const {
   generateProductKey,
@@ -87,6 +89,68 @@ test('ALFA product CRUD manages real product records', async () => {
   });
   assert.equal(updated.name, 'Wachtwerk Professional');
   assert.equal(updated.status, 'deaktiviert');
+});
+
+test('Wachtwerk-Pro license creation persists and signs time_tracking limits', async () => {
+  const privateKey = crypto.generateKeyPairSync('ed25519').privateKey;
+  const entitlementParams = [];
+  const pool = {
+    async query(sql, params) {
+      if (sql.includes('FROM tenants WHERE id=$1')) {
+        return { rows: [{ id: params[0], name: 'Wachtwerk Kunde', status: 'aktiv' }] };
+      }
+      if (sql.includes('FROM products WHERE id=$1')) {
+        return {
+          rows: [{
+            id: params[0],
+            slug: 'wachtwerk-pro',
+            name: 'Wachtwerk-Pro',
+            status: 'aktiv'
+          }]
+        };
+      }
+      throw new Error(`Unerwartete Abfrage: ${sql}`);
+    },
+    async connect() {
+      return {
+        async query(sql, params) {
+          if (sql.includes('INSERT INTO license_entitlements')) {
+            entitlementParams.push(params);
+          }
+          return { rows: [] };
+        },
+        release() {}
+      };
+    }
+  };
+
+  const license = await createLicense(pool, {
+    signingPrivateKey: privateKey,
+    signingKeyId: 'time-tracking-test-key'
+  }, {
+    tenantId: 'tenant-time-tracking',
+    productId: 'product-time-tracking',
+    edition: 'pro',
+    expiresAt: '2027-12-31T23:59:59.000Z',
+    activationLimit: null,
+    entitlements: [{
+      feature: 'time_tracking',
+      enabled: true,
+      limitValue: 250,
+      deviceLimit: 40,
+      employeeLimit: 100
+    }]
+  }, {
+    actor: 'admin@example.invalid',
+    requestId: 'time-tracking-license-test'
+  });
+
+  assert.equal(license.entitlements.time_tracking.enabled, true);
+  assert.equal(license.entitlements.time_tracking.limitValue, 250);
+  assert.equal(license.entitlements.time_tracking.deviceLimit, 40);
+  assert.equal(license.entitlements.time_tracking.employeeLimit, 100);
+  assert.deepEqual(license.artifact.payload.entitlements.time_tracking, license.entitlements.time_tracking);
+  assert.deepEqual(entitlementParams[0].slice(2), [true, 250, 40, 100]);
 });
 
 test('Product key uniqueness collision retries generation', async () => {

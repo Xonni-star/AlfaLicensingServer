@@ -128,6 +128,22 @@
                   <label class="check-row"><input type="checkbox" name="entitlement" value="mail"> E-Mail-Versand</label>
                   <label class="check-row"><input type="checkbox" name="entitlement" value="archives"> Archiv</label>
                   <label class="check-row"><input type="checkbox" name="entitlement" value="settings"> Einstellungen</label>
+                  <label class="check-row"><input id="time-tracking-enabled" type="checkbox" name="entitlement" value="time_tracking"> Zeit-/Arbeitszeiterfassung</label>
+                  <div id="time-tracking-limits" hidden>
+                    <label>
+                      Allgemeines Limit
+                      <input name="timeTrackingLimitValue" type="number" min="1" max="1000000" step="1">
+                    </label>
+                    <label>
+                      Geräte-Limit
+                      <input name="timeTrackingDeviceLimit" type="number" min="1" max="1000000" step="1">
+                    </label>
+                    <label>
+                      Mitarbeiter-Limit
+                      <input name="timeTrackingEmployeeLimit" type="number" min="1" max="1000000" step="1">
+                    </label>
+                    <small>Leere Felder werden als kein separates Limit gespeichert.</small>
+                  </div>
                 </fieldset>
                 <button class="button button-primary" type="submit">Lizenz signieren und speichern</button>
               </form>
