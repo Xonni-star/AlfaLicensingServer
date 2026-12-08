@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { createLicenseArtifact } = require('../src/crypto/license-signing');
-const { evaluateLicenseArtifact } = require('../src/licensing/license-policy');
+const { normalizeEntitlements, evaluateLicenseArtifact } = require('../src/licensing/license-policy');
 
 function activeArtifact(privateKey) {
   return createLicenseArtifact({
@@ -36,6 +36,44 @@ test('Active signed license exposes server-side entitlements', () => {
   assert.equal(result.entitled, true);
   assert.equal(result.entitlements.scheduling.enabled, true);
   assert.equal(result.offlineGraceDays, 7);
+});
+
+test('time_tracking entitlement is normalized with optional limits', () => {
+  const entitlements = normalizeEntitlements([
+    {
+      feature: 'time_tracking',
+      enabled: true,
+      limitValue: '250',
+      devicesLimit: '40',
+      employeesLimit: '100'
+    }
+  ]);
+  assert.deepEqual(entitlements.time_tracking, {
+    enabled: true,
+    limitValue: 250,
+    deviceLimit: 40,
+    employeeLimit: 100
+  });
+});
+
+test('time_tracking entitlement rejects invalid limits', () => {
+  assert.throws(
+    () => normalizeEntitlements([{
+      feature: 'time_tracking',
+      enabled: true,
+      limitValue: 250,
+      deviceLimit: 0
+    }]),
+    /Limit deviceLimit/
+  );
+  assert.throws(
+    () => normalizeEntitlements([{
+      feature: 'time_tracking',
+      enabled: true,
+      employeeLimit: 1000001
+    }]),
+    /Limit employeeLimit/
+  );
 });
 
 test('Offline grace expires after seven days', () => {

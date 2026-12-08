@@ -85,6 +85,8 @@ Beim ersten Start werden keine Produkte angelegt. Wachtwerk-Pro kann als reales 
 
 Beim Anlegen eines Produkts generiert der Server einen kryptografisch sicheren Schlüssel im Format `ALFA-<Produktpraefix>-<128-Bit-Entropie>` mit Base32-Entropie, zum Beispiel `ALFA-WAC-<26-Zeichen>`. Der Klartext wird nur einmal in der HTTP-Antwort angezeigt. Gespeichert werden ausschließlich der HMAC-SHA256-Wert mit `PRODUCT_KEY_HMAC_SECRET`, ein nicht-geheimer Schlüsselpräfix und das interne Produktfeld. Das Formular enthält kein Eingabefeld für Produktschlüssel. Der Klartext darf nicht in Auditdaten, Logs oder persistentem Browser-Code erscheinen.
 
+Für Wachtwerk-Pro kann im Lizenzformular das Modul `Zeit-/Arbeitszeiterfassung` freigeschaltet werden. Das Ed25519-signierte Artefakt enthält dann `entitlements.time_tracking` mit `enabled: true` und dem gewählten `limitValue`. Optional können `deviceLimit` und `employeeLimit` gesetzt werden. Die Felder werden ebenfalls in der Datenbank persistiert und gegen positive Ganzzahlen bis `1000000` validiert.
+
 ## Datenbank und Migrationen
 
 Beim Start werden alle noch nicht angewendeten SQL-Migrationen aus `migrations/` in einer Einzelsql-Transaktion angewendet. Bereits angewendete Migrationen werden per SHA-256-Prüfsumme gegen Änderungen geschützt.

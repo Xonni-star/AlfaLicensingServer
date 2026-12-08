@@ -8,8 +8,18 @@ const LICENSE_FEATURES = Object.freeze({
   reports: 'Berichte',
   mail: 'E-Mail-Versand',
   archives: 'Archiv',
-  settings: 'Einstellungen'
+  settings: 'Einstellungen',
+  time_tracking: 'Zeit-/Arbeitszeiterfassung'
 });
+
+function normalizeOptionalLimit(value, feature, field) {
+  if (value === null || value === undefined || value === '') return null;
+  const limit = Number(value);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 1000000) {
+    throw new Error(`Limit ${field} fuer ${feature} ist ungueltig`);
+  }
+  return limit;
+}
 
 function normalizeEntitlements(input) {
   if (!Array.isArray(input)) throw new Error('Entitlements muessen eine Liste sein');
@@ -19,16 +29,26 @@ function normalizeEntitlements(input) {
     if (!Object.hasOwn(LICENSE_FEATURES, feature)) {
       throw new Error(`Unbekannte Funktion: ${feature}`);
     }
-    const limitValue = item.limitValue === null || item.limitValue === undefined
-      ? null
-      : Number(item.limitValue);
-    if (limitValue !== null && (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 1000000)) {
-      throw new Error(`Limit fuer ${feature} ist ungueltig`);
-    }
-    result[feature] = {
+    const limitValue = normalizeOptionalLimit(item.limitValue, feature, 'limitValue');
+    const entitlement = {
       enabled: Boolean(item.enabled),
       limitValue
     };
+    if (feature === 'time_tracking') {
+      const deviceLimit = normalizeOptionalLimit(
+        item.deviceLimit ?? item.devicesLimit,
+        feature,
+        'deviceLimit'
+      );
+      const employeeLimit = normalizeOptionalLimit(
+        item.employeeLimit ?? item.employeesLimit,
+        feature,
+        'employeeLimit'
+      );
+      if (deviceLimit !== null) entitlement.deviceLimit = deviceLimit;
+      if (employeeLimit !== null) entitlement.employeeLimit = employeeLimit;
+    }
+    result[feature] = entitlement;
   }
   return result;
 }

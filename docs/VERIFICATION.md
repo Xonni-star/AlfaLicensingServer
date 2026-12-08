@@ -2,6 +2,22 @@
 
 Stand: 8. Dezember 2026
 
+## Aktualisierung für das Modul `time_tracking`
+
+- `npm ci --ignore-scripts && npm test`: erfolgreich; 29 Tests bestanden, 0 fehlgeschlagen.
+- `npm test`: 29 Tests bestanden, 0 fehlgeschlagen.
+- Ergänzte Tests prüfen die Normalisierung und Signierung von `time_tracking`, inklusive `limitValue`, `deviceLimit` und `employeeLimit`, ungültiger Limits, Persistenz in der Lizenzanlage und die sichtbaren Formularfelder.
+- Migration `0005_time_tracking`: lokal als vordefinierte, überprüfbare SQL-Migration ergänzt; sie fügt optionale `device_limit`- und `employee_limit`-Spalten ohne Seed- oder Demodaten hinzu.
+- Docker-Image: `alfa-license-server:time-tracking-test` erfolgreich lokal gebaut.
+- Keine privaten PEM-Schlüssel, echten Datenbankpasswörter oder echten Admin-Credentials wurden in Dateien, Migrationen oder Tests aufgenommen.
+
+Noch nicht geprüft, weil dafür reale Umgebungswerte und externes Deployment nötig sind:
+
+- Produktives PostgreSQL mit angewendeter Migration `0005_time_tracking`;
+- echtes TLS-/HTTPS-Deployment des Lizenzservers;
+- Veröffentlichung eines Container-Images in eine Produktiv-Registry;
+- Integration und End-to-End-Nutzung durch eine reale Wachtwerk-Pro-Installation.
+
 ## Ausgeführte Prüfungen
 
 - `npm ci --ignore-scripts`: erfolgreich; 86 Pakete installiert.

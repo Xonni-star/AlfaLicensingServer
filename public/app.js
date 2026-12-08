@@ -131,11 +131,19 @@ function entitlementText(entitlements) {
     reports: 'Berichte',
     mail: 'E-Mail',
     archives: 'Archiv',
-    settings: 'Einstellungen'
+    settings: 'Einstellungen',
+    time_tracking: 'Zeit-/Arbeitszeiterfassung'
   };
   return Object.entries(entitlements)
     .filter(([, value]) => value?.enabled)
-    .map(([feature, value]) => `${names[feature] || feature}${value.limitValue ? ` (${value.limitValue})` : ''}`)
+    .map(([feature, value]) => {
+      const limits = [
+        value.limitValue ? `gesamt ${value.limitValue}` : null,
+        value.deviceLimit ? `Geräte ${value.deviceLimit}` : null,
+        value.employeeLimit ? `Mitarbeiter ${value.employeeLimit}` : null
+      ].filter(Boolean);
+      return `${names[feature] || feature}${limits.length ? ` (${limits.join(', ')})` : ''}`;
+    })
     .join(', ') || 'Keine aktiven Entitlements';
 }
 
@@ -291,11 +299,19 @@ document.querySelector('#product-table').addEventListener('click', async (event)
 document.querySelector('#license-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
-  const entitlements = [...form.querySelectorAll('[name="entitlement"]')].map((checkbox) => ({
-    feature: checkbox.value,
-    enabled: checkbox.checked,
-    limitValue: null
-  }));
+  const entitlements = [...form.querySelectorAll('[name="entitlement"]')].map((checkbox) => {
+    const entitlement = {
+      feature: checkbox.value,
+      enabled: checkbox.checked,
+      limitValue: null
+    };
+    if (checkbox.value === 'time_tracking') {
+      entitlement.limitValue = form.elements.timeTrackingLimitValue.value || null;
+      entitlement.deviceLimit = form.elements.timeTrackingDeviceLimit.value || null;
+      entitlement.employeeLimit = form.elements.timeTrackingEmployeeLimit.value || null;
+    }
+    return entitlement;
+  });
   const date = form.elements.expiresAt.value;
   if (!date) {
     showNotice('Ablaufdatum ist erforderlich.', true);
@@ -319,6 +335,12 @@ document.querySelector('#license-form').addEventListener('submit', async (event)
   } catch (error) {
     showNotice(error.message, true);
   }
+});
+
+const timeTrackingCheckbox = document.querySelector('#time-tracking-enabled');
+const timeTrackingLimits = document.querySelector('#time-tracking-limits');
+timeTrackingCheckbox.addEventListener('change', () => {
+  timeTrackingLimits.hidden = !timeTrackingCheckbox.checked;
 });
 
 document.querySelector('#license-table').addEventListener('click', async (event) => {

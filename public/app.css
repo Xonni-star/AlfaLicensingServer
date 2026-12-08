@@ -92,6 +92,14 @@ body {
   padding: 12px;
 }
 
+#time-tracking-limits:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0 24px;
+  padding: 10px;
+  border-left: 2px solid #dfe5ec;
+}
+
 .check-row {
   display: flex !important;
   grid-template-columns: auto 1fr;
